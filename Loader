@@ -1,0 +1,102 @@
+-- ================== SERVICES ==================
+local Players = game:GetService("Players")
+local TweenService = game:GetService("TweenService")
+
+-- ================== PLAYER ==================
+local player = Players.LocalPlayer
+
+-- ================== WAYPOINTS ==================
+local waypoints = {
+    Vector3.new(-57, 122, 829),
+    Vector3.new(-51.9, 84.1, 8617.3),
+    Vector3.new(-51.3, -244.4, 8813.4),
+    Vector3.new(-55.9, -358.1, 9494.1),
+}
+
+-- ================== SPEED CONFIG ==================
+local HORIZONTAL_SPEED = 180   -- slow long travel
+local DOWN_SPEED = 380         -- faster descent
+local FINAL_SPEED = 520        -- fastest final push
+
+-- ================== TWEEN FUNCTION ==================
+local function tweenTo(hrp, targetPos, speed, style, direction)
+    local distance = (hrp.Position - targetPos).Magnitude
+    local time = math.clamp(distance / speed, 0.3, 30)
+
+    local tween = TweenService:Create(
+        hrp,
+        TweenInfo.new(time, style, direction),
+        {CFrame = CFrame.new(targetPos)}
+    )
+
+    tween:Play()
+    tween.Completed:Wait()
+end
+
+-- ================== PATH RUNNER ==================
+local function runPath(character)
+    local hrp = character:WaitForChild("HumanoidRootPart")
+
+    -- Entry
+    tweenTo(
+        hrp,
+        waypoints[1],
+        HORIZONTAL_SPEED,
+        Enum.EasingStyle.Sine,
+        Enum.EasingDirection.InOut
+    )
+
+    -- Long horizontal travel (slow & smooth)
+    tweenTo(
+        hrp,
+        waypoints[2],
+        HORIZONTAL_SPEED,
+        Enum.EasingStyle.Sine,
+        Enum.EasingDirection.InOut
+    )
+
+    -- Downward movement (faster)
+    tweenTo(
+        hrp,
+        waypoints[3],
+        DOWN_SPEED,
+        Enum.EasingStyle.Quad,
+        Enum.EasingDirection.In
+    )
+
+    -- Final segment (fast)
+    tweenTo(
+        hrp,
+        waypoints[4],
+        FINAL_SPEED,
+        Enum.EasingStyle.Quad,
+        Enum.EasingDirection.Out
+    )
+end
+
+-- ================== MAIN LOOP ==================
+local function startLoop(character)
+    task.wait(1) -- safety delay after spawn
+
+    while character.Parent do
+        runPath(character)
+
+        -- pause at the end
+        task.wait(2)
+
+        -- reset character to restart cleanly
+        local humanoid = character:FindFirstChildOfClass("Humanoid")
+        if humanoid then
+            humanoid.Health = 0
+        end
+
+        break
+    end
+end
+
+-- ================== RESPAWN HANDLING ==================
+if player.Character then
+    startLoop(player.Character)
+end
+
+player.CharacterAdded:Connect(startLoop)
